@@ -63,7 +63,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Bungee&family=Bungee+Spice&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
 
   <!-- PeerJS CDN -->
-  <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.2/dist/peerjs.min.js"></script>
   <!-- QRCode.js CDN for mobile peer connection -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <!-- JSZip CDN for bundling folders & multiple files into ZIP archives -->
@@ -1554,6 +1554,10 @@
     let peer = null;
     let myPeerId = null;
     let activeConnection = null;
+    let pendingConnection = null;
+    let pendingTargetId = null;
+    let connHandshakeTimer = null;
+    let signalBindTimer = null;
     let pingInterval = null;
     let lastPingTime = 0;
 
@@ -1587,12 +1591,20 @@
     let throughputIdleTailRemaining = 0;
     let throughputSamplerInterval = null;
 
-    // STUN config for NAT traversal
+    // STUN + TURN config for reliable cross-network / mobile NAT traversal
     const iceConfig = {
       iceServers: [
         { urls: 'stun:stun.l.google.com:19302' },
-        { urls: 'stun:global.stun.twilio.com:3478' }
-      ]
+        { urls: 'stun:stun1.l.google.com:19302' },
+        { urls: 'stun:stun.cloudflare.com:3478' },
+        { urls: 'stun:global.stun.twilio.com:3478' },
+        {
+          urls: ['turn:eu-0.turn.peerjs.com:3478', 'turn:us-0.turn.peerjs.com:3478'],
+          username: 'peerjs',
+          credential: 'peerjsp'
+        }
+      ],
+      iceCandidatePoolSize: 4
     };
 
     // ==========================================
@@ -2329,30 +2341,61 @@
     // ==========================================
     let peerSignalRetryCount = 0;
 
+    function clearPendingHandshake() {
+      if (connHandshakeTimer) {
+        clearTimeout(connHandshakeTimer);
+        connHandshakeTimer = null;
+      }
+      if (signalBindTimer) {
+        clearTimeout(signalBindTimer);
+        signalBindTimer = null;
+      }
+      if (pendingConnection) {
+        try { pendingConnection.close(); } catch (e) {}
+        pendingConnection = null;
+      }
+      pendingTargetId = null;
+    }
+
     function attachPeerLifecycleHandlers(instance, onUnavailableId) {
       instance.on('open', (id) => {
+        if (instance !== peer) return;
         peerSignalRetryCount = 0;
+        if (signalBindTimer) {
+          clearTimeout(signalBindTimer);
+          signalBindTimer = null;
+        }
         myPeerId = id;
         if (myPeerIdInput) myPeerIdInput.value = id;
         if (idLoadingSpinner) idLoadingSpinner.classList.add('hidden');
-        updateConnectionStatus('disconnected');
+
+        if (pendingTargetId && (!activeConnection || !activeConnection.open)) {
+          const target = pendingTargetId;
+          pendingTargetId = null;
+          initiateConnection(target);
+        } else if (!activeConnection || !activeConnection.open) {
+          updateConnectionStatus('disconnected');
+        }
       });
 
       instance.on('connection', (conn) => {
+        if (instance !== peer) return;
         handleIncomingConnection(conn);
       });
 
       instance.on('disconnected', () => {
+        if (instance !== peer) return;
         if (!instance.destroyed && document.visibilityState === 'visible') {
           setTimeout(() => {
-            if (instance && !instance.destroyed && instance.disconnected) {
+            if (instance === peer && !instance.destroyed && instance.disconnected) {
               try { instance.reconnect(); } catch (e) {}
             }
-          }, 1200);
+          }, 800);
         }
       });
 
       instance.on('error', (err) => {
+        if (instance !== peer) return;
         console.warn('PeerJS notice:', err);
         if (idLoadingSpinner) idLoadingSpinner.classList.add('hidden');
         if (err.type === 'unavailable-id') {
@@ -2360,13 +2403,16 @@
           return;
         }
         if (err.type === 'peer-unavailable') {
+          clearPendingHandshake();
           if (currentMode === 'quickshare') {
             showToast('Peer code not found or device is offline', 'error');
             registerFailedAttempt();
           } else {
             showToast(`Target node "${remotePeerIdInput.value.trim()}" is offline`, 'error');
           }
-          updateConnectionStatus('disconnected');
+          if (!activeConnection || !activeConnection.open) {
+            updateConnectionStatus('disconnected');
+          }
           sendBackgroundNotification('Peer Unavailable', {
             body: 'Peer code not found or target device is offline',
             tag: 'peer-unavailable'
@@ -2377,17 +2423,20 @@
         if (transientTypes.has(err.type) && peerSignalRetryCount < 3) {
           peerSignalRetryCount++;
           setTimeout(() => {
-            if (instance && !instance.destroyed) {
+            if (instance === peer && !instance.destroyed) {
               try {
                 if (instance.disconnected) instance.reconnect();
                 else onUnavailableId();
               } catch (e) {}
             }
-          }, 1500 * peerSignalRetryCount);
+          }, 1200 * peerSignalRetryCount);
           return;
         }
+        clearPendingHandshake();
         showToast(`Connection notice: ${err.message || err.type}`, 'error');
-        updateConnectionStatus('disconnected');
+        if (!activeConnection || !activeConnection.open) {
+          updateConnectionStatus('disconnected');
+        }
         sendBackgroundNotification('Connection Error', {
           body: `Peer connection issue: ${err.message || err.type}`,
           tag: 'peer-error'
@@ -2396,7 +2445,7 @@
     }
 
     function setupQuickShareHostCode() {
-      if (activeConnection) return;
+      if (activeConnection && activeConnection.open) return;
 
       qsCode = generate6DigitCode();
       const peerId = `qs-${qsCode}`;
@@ -2657,8 +2706,21 @@
 
     // 6-Digit Box Auto-advance, Backspace & Paste
     qsDigitInputs.forEach((input, idx) => {
+      input.addEventListener('focus', () => {
+        input.select();
+      });
+
       input.addEventListener('input', () => {
         const val = input.value.replace(/[^0-9]/g, '');
+        if (val.length > 1) {
+          val.slice(0, 6).split('').forEach((d, i) => {
+            if (qsDigitInputs[i]) qsDigitInputs[i].value = d;
+          });
+          const nextIdx = Math.min(val.length, 5);
+          qsDigitInputs[nextIdx].focus();
+          checkQsCodeFilled();
+          return;
+        }
         input.value = val ? val[val.length - 1] : '';
         if (val && idx < 5) {
           qsDigitInputs[idx + 1].focus();
@@ -2742,50 +2804,145 @@
     // ==========================================
     // PEERJS CONNECTION LIFECYCLE
     // ==========================================
+    function initiateConnection(remoteId) {
+      if (!peer || peer.destroyed || !peer.open) return;
+
+      if (pendingConnection) {
+        try { pendingConnection.close(); } catch (e) {}
+        pendingConnection = null;
+      }
+      if (connHandshakeTimer) {
+        clearTimeout(connHandshakeTimer);
+        connHandshakeTimer = null;
+      }
+
+      updateConnectionStatus('connecting');
+      showToast(`Connecting to device (${remoteId.replace(/^qs-/, '')})...`, 'info');
+
+      const conn = peer.connect(remoteId, {
+        reliable: true
+      });
+
+      if (!conn) {
+        updateConnectionStatus('disconnected');
+        showToast('Could not start WebRTC connection. Please try again.', 'error');
+        return;
+      }
+
+      setupConnectionListeners(conn, true);
+
+      connHandshakeTimer = setTimeout(() => {
+        if (pendingConnection === conn && !conn.open) {
+          console.warn('WebRTC handshake timed out for', remoteId);
+          clearPendingHandshake();
+          updateConnectionStatus('disconnected');
+          showToast('Connection timed out. Make sure the other device tab is open and try again.', 'error');
+        }
+      }, 15000);
+    }
+
     function connectToRemotePeer(remoteId) {
+      if (typeof Peer === 'undefined') {
+        showToast('WebRTC library is still loading. Please refresh and try again.', 'error');
+        return;
+      }
+
+      if (activeConnection && activeConnection.open) {
+        try { activeConnection.close(); } catch (e) {}
+        activeConnection = null;
+      }
+
+      clearPendingHandshake();
+      pendingTargetId = remoteId;
+      updateConnectionStatus('connecting');
+
       if (!peer || peer.destroyed) {
-        initPeer();
-      }
-
-      const initiate = () => {
-        updateConnectionStatus('connecting');
-        showToast(`Contacting peer node (${remoteId})...`, 'info');
-        const conn = peer.connect(remoteId, {
-          reliable: true
-        });
-        setupConnectionListeners(conn);
-      };
-
-      if (peer.open) {
-        initiate();
+        if (currentMode === 'quickshare') {
+          setupQuickShareHostCode();
+        } else {
+          initPeer();
+        }
+      } else if (peer.open) {
+        pendingTargetId = null;
+        initiateConnection(remoteId);
+        return;
+      } else if (peer.disconnected) {
+        showToast('Reconnecting to PeerDrop signalling network...', 'info');
+        try { peer.reconnect(); } catch (e) {
+          if (currentMode === 'quickshare') setupQuickShareHostCode();
+          else initPeer();
+        }
       } else {
-        updateConnectionStatus('connecting');
-        showToast(`Binding WebRTC network to connect to ${remoteId}...`, 'info');
-        peer.once('open', () => {
-          initiate();
-        });
+        showToast(`Binding WebRTC network to connect to ${remoteId.replace(/^qs-/, '')}...`, 'info');
       }
+
+      // Guard against signalling server stall
+      signalBindTimer = setTimeout(() => {
+        if (pendingTargetId === remoteId && (!peer || !peer.open)) {
+          clearPendingHandshake();
+          updateConnectionStatus('disconnected');
+          showToast('Signalling server did not respond in time. Please check your connection and try again.', 'error');
+        }
+      }, 9000);
     }
 
     function handleIncomingConnection(conn) {
-      if (activeConnection) {
+      if (activeConnection && activeConnection.open) {
         conn.close();
         return;
       }
-      showToast(`Inbound connection from ${conn.peer}`, 'info');
-      setupConnectionListeners(conn);
+      // Cancel any stalled outbound attempt so inbound connection succeeds cleanly
+      if (pendingConnection && pendingConnection !== conn) {
+        clearPendingHandshake();
+      }
+      showToast(`Incoming connection from ${conn.peer.replace(/^qs-/, '')}...`, 'info');
+      setupConnectionListeners(conn, false);
     }
 
-    function setupConnectionListeners(conn) {
-      activeConnection = conn;
+    function setupConnectionListeners(conn, isOutbound = false) {
+      pendingConnection = conn;
+
+      // Monitor underlying RTCPeerConnection ICE failures so UI never freezes in SYNCING
+      setTimeout(() => {
+        try {
+          const pc = conn.peerConnection;
+          if (pc) {
+            pc.addEventListener('iceconnectionstatechange', () => {
+              const state = pc.iceConnectionState;
+              if (state === 'failed') {
+                console.warn('ICE failed for', conn.peer);
+                if (pendingConnection === conn) {
+                  clearPendingHandshake();
+                  updateConnectionStatus('disconnected');
+                  showToast('Direct P2P connection blocked by network/firewall. Try again or use same Wi-Fi.', 'error');
+                }
+              }
+            });
+          }
+        } catch (e) {}
+      }, 50);
 
       conn.on('open', () => {
+        if (connHandshakeTimer) {
+          clearTimeout(connHandshakeTimer);
+          connHandshakeTimer = null;
+        }
+        if (signalBindTimer) {
+          clearTimeout(signalBindTimer);
+          signalBindTimer = null;
+        }
+        pendingTargetId = null;
+        pendingConnection = null;
+        activeConnection = conn;
+
         // Exchange device greeting
-        conn.send({
-          type: 'DEVICE_HELLO',
-          deviceName: getDeviceName(),
-          time: Date.now()
-        });
+        try {
+          conn.send({
+            type: 'DEVICE_HELLO',
+            deviceName: getDeviceName(),
+            time: Date.now()
+          });
+        } catch (e) {}
 
         updateConnectionStatus('connected', conn.peer);
         showToast('Device connected successfully!', 'success');
@@ -2802,26 +2959,45 @@
       });
 
       conn.on('close', () => {
-        showToast('Device disconnected', 'info');
-        sendBackgroundNotification('Device Disconnected', {
-          body: 'Connection with remote device was disconnected',
-          tag: 'conn-closed'
-        });
-        teardownConnection();
+        const wasActive = (activeConnection === conn);
+        const wasPending = (pendingConnection === conn);
+        if (!wasActive && !wasPending) return;
+
+        clearPendingHandshake();
+        if (wasActive) {
+          showToast('Device disconnected', 'info');
+          sendBackgroundNotification('Device Disconnected', {
+            body: 'Connection with remote device was disconnected',
+            tag: 'conn-closed'
+          });
+          teardownConnection();
+        } else {
+          updateConnectionStatus('disconnected');
+        }
       });
 
       conn.on('error', (err) => {
         console.error('Connection error:', err);
-        showToast('DataChannel session error', 'error');
+        const wasActive = (activeConnection === conn);
+        const wasPending = (pendingConnection === conn);
+        if (!wasActive && !wasPending) return;
+
+        clearPendingHandshake();
+        showToast('DataChannel session error — please try connecting again', 'error');
         sendBackgroundNotification('Connection Error', {
           body: 'DataChannel session encountered an unexpected error',
           tag: 'conn-error'
         });
-        teardownConnection();
+        if (wasActive) {
+          teardownConnection();
+        } else {
+          updateConnectionStatus('disconnected');
+        }
       });
     }
 
     function teardownConnection() {
+      clearPendingHandshake();
       if (pingInterval) {
         clearInterval(pingInterval);
         pingInterval = null;
@@ -4671,30 +4847,31 @@
       const codeParam = urlParams.get('code');
       const peerParam = urlParams.get('peer');
 
-      if (codeParam && codeParam.length === 6) {
+      if (codeParam && /^\d{6}$/.test(codeParam)) {
         switchMode('quickshare');
+        switchMobileDeckTab('connect');
         codeParam.split('').forEach((d, i) => {
           if (qsDigitInputs[i]) qsDigitInputs[i].value = d;
         });
         checkQsCodeFilled();
-        showToast(`Auto-populated QuickShare code: ${codeParam}`, 'info');
+        showToast(`Auto-connecting to QuickShare code: ${codeParam}`, 'info');
 
-        // Auto-connect to qs-XXXXXX
+        // Auto-connect to qs-XXXXXX cleanly once PeerJS signalling opens
         setTimeout(() => {
-          if (!activeConnection) {
+          if (!activeConnection || !activeConnection.open) {
             connectToRemotePeer(`qs-${codeParam}`);
           }
-        }, 600);
+        }, 300);
       } else if (peerParam && peerParam !== myPeerId) {
         switchMode('directmesh');
         remotePeerIdInput.value = peerParam;
-        showToast(`Auto-paired with peer: ${peerParam}`, 'info');
+        showToast(`Auto-pairing with peer: ${peerParam}`, 'info');
 
         setTimeout(() => {
-          if (!activeConnection && peer && !peer.destroyed) {
+          if (!activeConnection || !activeConnection.open) {
             connectToRemotePeer(peerParam);
           }
-        }, 600);
+        }, 300);
       }
     }
 
