@@ -4,10 +4,10 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="referrer" content="strict-origin-when-cross-origin" />
-  <title>PeerDrop - WebRTC P2P File Transfer</title>
-  <meta name="description" content="Send and receive files directly peer-to-peer using WebRTC DataChannel chunking, PeerJS, and live transfer analytics." />
-  <meta property="og:title" content="PeerDrop - WebRTC P2P File Transfer" />
-  <meta property="og:description" content="Send and receive files directly peer-to-peer using WebRTC DataChannel chunking, PeerJS, and live transfer analytics." />
+  <title>PeerDrop — Direct File Sharing</title>
+  <meta name="description" content="Send files, folders, and text directly between devices over encrypted private channels with zero cloud storage." />
+  <meta property="og:title" content="PeerDrop — Direct File Sharing" />
+  <meta property="og:description" content="Send files, folders, and text directly between devices over encrypted private channels with zero cloud storage." />
   <meta property="og:type" content="website" />
   <meta name="twitter:card" content="summary_large_image" />
   <script>
@@ -537,7 +537,7 @@
         <button id="navTabQuickShare" type="button" class="ws-nav-item is-active">QuickShare</button>
         <button id="navTabDirectMesh" type="button" class="ws-nav-item">Direct Mesh</button>
       </nav>
-      <span id="meshProtocol" class="hidden">Direct WebRTC</span>
+      <span id="meshProtocol" class="hidden">Direct Encrypted</span>
 
       <!-- Right Controls: Device Name, Ping, Status, Sound, Notif, Help, Theme, 2nd Tab -->
       <div class="flex items-center gap-1.5 shrink-0">
@@ -737,7 +737,7 @@
                   <span class="text-xs font-mono text-slate-600 dark:text-zinc-300 font-semibold">Pairing Input</span>
                 </div>
                 <p class="text-xs sm:text-sm text-slate-600 dark:text-zinc-300 mb-3 sm:mb-4">
-                  Enter the 6-digit code shown on the sending device to securely establish the WebRTC channel:
+                  Enter the 6-digit code shown on the sending device to open a direct encrypted link:
                 </p>
 
                 <!-- Six Separate Digit Boxes -->
@@ -1037,7 +1037,7 @@
             <svg class="w-7 h-7 mx-auto mb-2 text-slate-300 dark:text-zinc-700" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M13 10V3L4 14h7v7l9-11h-7z" />
             </svg>
-            <p class="font-mono text-[11px] text-slate-500 dark:text-zinc-400">DATA CHANNEL IDLE</p>
+            <p class="font-mono text-[11px] text-slate-500 dark:text-zinc-400">TRANSFER CHANNEL IDLE</p>
             <p class="text-[11px] text-slate-400 dark:text-zinc-500 mt-1">Connect using a 6-digit code to stream files, folders, and text with real-time throughput metrics.</p>
           </div>
         </div>
@@ -1120,7 +1120,7 @@
 
             <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
               <div class="relative flex-1">
-                <input id="myPeerIdInput" type="text" readonly value="Binding WebRTC..." class="w-full bg-slate-50 dark:bg-app-bg text-blue-600 dark:text-blue-400 font-mono text-sm px-3.5 py-2.5 min-h-[44px] rounded-lg border border-slate-300 dark:border-app-border focus:outline-none select-all tracking-wide tabular-nums font-semibold" />
+                <input id="myPeerIdInput" type="text" readonly value="Connecting..." class="w-full bg-slate-50 dark:bg-app-bg text-blue-600 dark:text-blue-400 font-mono text-sm px-3.5 py-2.5 min-h-[44px] rounded-lg border border-slate-300 dark:border-app-border focus:outline-none select-all tracking-wide tabular-nums font-semibold" />
                 <div id="idLoadingSpinner" class="absolute right-3 top-3 text-slate-400 dark:text-zinc-400">
                   <svg class="animate-spin w-4 h-4" fill="none" viewBox="0 0 24 24">
                     <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
@@ -1348,7 +1348,7 @@
                 <svg class="w-7 h-7 mx-auto mb-2 text-slate-400 dark:text-zinc-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
                 </svg>
-                <p class="font-mono text-xs font-bold text-slate-800 dark:text-zinc-200">DATA CHANNEL READY</p>
+                <p class="font-mono text-xs font-bold text-slate-800 dark:text-zinc-200">TRANSFER CHANNEL READY</p>
                 <p class="text-xs text-slate-600 dark:text-zinc-300 mt-1 font-medium">Connect nodes and drop files to monitor real-time throughput metrics.</p>
               </div>
             </div>
@@ -1412,7 +1412,7 @@
           </span>
           <span class="font-heading text-xs sm:text-sm whitespace-nowrap shrink-0 brand-title">PeerDrop</span>
           <span class="text-slate-400 dark:text-zinc-600">·</span>
-          <span class="font-medium text-slate-600 dark:text-zinc-300">Direct Peer-to-Peer WebRTC Transfer</span>
+          <span class="font-medium text-slate-600 dark:text-zinc-300">Direct Encrypted Device-to-Device Transfer</span>
         </div>
         <div class="flex flex-wrap items-center justify-center sm:justify-end gap-x-3 gap-y-1 font-mono text-slate-500 dark:text-zinc-400 font-semibold text-[11px]">
           <a href="index.html" class="hover:text-black dark:hover:text-white transition">Home</a>
@@ -1600,7 +1600,7 @@
             <span class="w-2 h-2 rounded-full bg-blue-500"></span>
             1. Pure Peer-to-Peer Architecture
           </div>
-          <p class="text-xs leading-relaxed text-slate-600 dark:text-zinc-300 font-medium">Unlike cloud storage services, files transferred via PeerDrop never upload to a cloud server or disk. Data is streamed in-flight directly from device RAM to device RAM over encrypted WebRTC DataChannels.</p>
+          <p class="text-xs leading-relaxed text-slate-600 dark:text-zinc-300 font-medium">Unlike cloud storage services, files transferred via PeerDrop never upload to a cloud server or disk. Data is streamed in-flight directly from device RAM to device RAM over encrypted private channels.</p>
         </div>
         <div class="p-3 rounded-xl bg-slate-50 dark:bg-zinc-900/60 border border-slate-200 dark:border-zinc-800">
           <div class="font-heading text-slate-900 dark:text-white mb-1 flex items-center gap-1.5 text-[11px] sm:text-xs">
@@ -2531,7 +2531,7 @@
 
       instance.on('error', (err) => {
         if (instance !== peer) return;
-        console.warn('PeerJS notice:', err);
+        console.warn('Connection notice:', err);
         if (idLoadingSpinner) idLoadingSpinner.classList.add('hidden');
         if (err.type === 'unavailable-id') {
           clearPeerReconnectTimer();
@@ -2589,7 +2589,7 @@
       startCodeCountdown();
 
       if (typeof Peer === 'undefined') {
-        showToast('WebRTC library still loading — please refresh if offline.', 'info');
+        showToast('Connection engine still loading — please refresh if offline.', 'info');
         return;
       }
 
@@ -2970,7 +2970,7 @@
 
       if (!conn) {
         updateConnectionStatus('disconnected');
-        showToast('Could not start WebRTC connection. Please try again.', 'error');
+        showToast('Could not start direct connection. Please try again.', 'error');
         return;
       }
 
@@ -2978,7 +2978,7 @@
 
       connHandshakeTimer = setTimeout(() => {
         if (pendingConnection === conn && !conn.open) {
-          console.warn('WebRTC handshake timed out for', remoteId);
+          console.warn('Connection handshake timed out for', remoteId);
           clearPendingHandshake();
           updateConnectionStatus('disconnected');
           showToast('Connection timed out. Make sure the other device tab is open and try again.', 'error');
@@ -2988,7 +2988,7 @@
 
     function connectToRemotePeer(remoteId) {
       if (typeof Peer === 'undefined') {
-        showToast('WebRTC library is still loading. Please refresh and try again.', 'error');
+        showToast('Connection engine is still loading. Please refresh and try again.', 'error');
         return;
       }
 
@@ -3018,7 +3018,7 @@
           else initPeer();
         }
       } else {
-        showToast(`Binding WebRTC network to connect to ${remoteId.replace(/^qs-/, '')}...`, 'info');
+        showToast(`Opening secure channel to ${remoteId.replace(/^qs-/, '')}...`, 'info');
       }
 
       // Guard against signalling server stall
@@ -3094,7 +3094,7 @@
         startPingMonitor();
 
         sendBackgroundNotification('Device Connected', {
-          body: `Secure P2P WebRTC session established with ${conn.peer}`,
+          body: `Secure direct session established with ${conn.peer}`,
           tag: 'peer-connected'
         });
       });
@@ -3128,9 +3128,9 @@
         if (!wasActive && !wasPending) return;
 
         clearPendingHandshake();
-        showToast('DataChannel session error — please try connecting again', 'error');
+        showToast('Session connection error — please try connecting again', 'error');
         sendBackgroundNotification('Connection Error', {
-          body: 'DataChannel session encountered an unexpected error',
+          body: 'Session connection encountered an unexpected error',
           tag: 'conn-error'
         });
         if (wasActive) {
@@ -4961,7 +4961,7 @@
     // ==========================================
     function initPeer(customId = null) {
       if (typeof Peer === 'undefined') {
-        showToast('WebRTC library still loading — please refresh if offline.', 'info');
+        showToast('Connection engine still loading — please refresh if offline.', 'info');
         return;
       }
 
@@ -4972,7 +4972,7 @@
       }
 
       const generatedId = customId || generateCleanId();
-      myPeerIdInput.value = 'Binding WebRTC...';
+      myPeerIdInput.value = 'Connecting...';
       idLoadingSpinner.classList.remove('hidden');
 
       peer = new Peer(generatedId, {

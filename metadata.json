@@ -1,6 +1,6 @@
 {
-  "name": "PeerDrop - WebRTC P2P File Transfer",
-  "description": "Send and receive files directly peer-to-peer using WebRTC DataChannel chunking, PeerJS, and live transfer analytics.",
+  "name": "PeerDrop — Direct File Sharing",
+  "description": "Send files, folders, and text directly between devices over encrypted private channels with zero cloud storage.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }
