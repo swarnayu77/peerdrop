@@ -1,8 +1,13 @@
-# PeerDrop — Direct File Sharing
+<p align="center">
+  <img src="./assets/banner.jpg" alt="PeerDrop — Direct File Sharing" width="100%" />
+</p>
 
-Send files, folders, and text directly between devices over encrypted private channels with zero cloud storage.
+<h1 align="center">PeerDrop — Direct File Sharing</h1>
 
-Created by **Swarnayu AI**.
+<p align="center">
+  Send files, folders, and text directly between devices over encrypted private channels with zero cloud storage.<br />
+  <sub>Created by <strong>Swarnayu AI</strong></sub>
+</p>
 
 ---
 
@@ -29,7 +34,9 @@ Created by **Swarnayu AI**.
 ├── index.html                  # Single-viewport video landing page
 ├── styles.css                  # Landing page styles and animations
 ├── main.js                     # Mobile menu, active nav, stat count-ups, video playback
-├── assets/logo.webp            # Brand icon
+├── assets/
+│   ├── banner.jpg              # README hero banner
+│   └── logo.webp               # Brand icon
 ├── fonts/GeistPixel-Circle.woff2
 ├── public/
 │   ├── app.html                # Full PeerDrop transfer workspace
